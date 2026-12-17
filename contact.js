@@ -2,8 +2,9 @@ const form = document.querySelector('#contact-form');
 const status = document.querySelector('#form-status');
 const submit = form.querySelector('button[type="submit"]');
 const label = submit.querySelector('span');
-const apiUrl = import.meta.env.VITE_CONTACT_API_URL?.trim()
-    || (import.meta.env.DEV ? 'http://localhost:5000' : '');
+const apiUrl = import.meta.env.VITE_FLASK_CONTACT_FORM_API_URL?.trim()
+    || 'https://flask-contact-form-api.onrender.com';
+const apiKey = import.meta.env.VITE_API_KEY?.trim();
 
 function showStatus(message, state) {
     status.textContent = message;
@@ -13,12 +14,16 @@ function showStatus(message, state) {
 form.addEventListener('submit', async event => {
     event.preventDefault();
     if (submit.disabled || !form.reportValidity()) return;
-    if (!apiUrl) {
+    if (!apiKey) {
         showStatus('The form is currently unavailable. Please try again later.', 'error');
         return;
     }
 
-    const payload = Object.fromEntries(new FormData(form));
+    const { name, email, message } = Object.fromEntries(new FormData(form));
+    if (!name.trim() || !message.trim()) {
+        showStatus('Enter your name and a message.', 'error');
+        return;
+    }
     submit.disabled = true;
     label.textContent = 'Sending…';
     showStatus('Sending your message…', 'pending');
@@ -26,13 +31,13 @@ form.addEventListener('submit', async event => {
     try {
         const response = await fetch(`${apiUrl.replace(/\/+$/, '')}/send-email`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-            signal: AbortSignal.timeout(25000),
+            headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+            body: JSON.stringify({ name: name.trim(), email: email.trim(), message: message.trim() }),
+            signal: AbortSignal.timeout(35000),
         });
         const result = await response.json();
         if (!response.ok || result.success !== true) {
-            showStatus(result.message || 'Could not send your message. Please try again.', 'error');
+            showStatus(result.message || 'Could not send your message. Please try again later.', 'error');
             return;
         }
         form.reset();
