@@ -625,8 +625,8 @@ function initExperienceTimeline() {
     // Experience timeline (rail fill + card reveal); see initExperienceTimeline
     initExperienceTimeline();
     document.querySelectorAll('.skill-category,.certificate-item,.education-item,.project-card').forEach((el, i) => { el.classList.add('reveal'); el.style.transitionDelay = `${(i % 3) * 0.12}s`; });
-    document.querySelectorAll('.about-content .column.left,.contact-content .column.left').forEach(el => el.classList.add('reveal-left'));
-    document.querySelectorAll('.about-content .column.right,.contact-content .column.right').forEach(el => el.classList.add('reveal-right'));
+    document.querySelectorAll('.about-content .column.left').forEach(el => el.classList.add('reveal-left'));
+    document.querySelectorAll('.about-content .column.right').forEach(el => el.classList.add('reveal-right'));
 
     const revObs = new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); }), { threshold: 0.12 });
     document.querySelectorAll('.reveal,.reveal-left,.reveal-right').forEach(el => revObs.observe(el));
@@ -724,7 +724,6 @@ function initExperienceTimeline() {
     // ============================================================
     // MISC
     // ============================================================
-    $('.back-to-top').click(e => { e.preventDefault(); $('html, body').animate({ scrollTop: 0 }); });
     $(document).click(e => {
         if (!$(e.target).closest('.navbar').length) {
             $('.navbar .menu').removeClass("active");
@@ -732,196 +731,6 @@ function initExperienceTimeline() {
         }
     });
 
-
-// ============================================================
-// CONTACT FORM
-// ============================================================
-document.addEventListener('DOMContentLoaded', () => {
-    const form = document.getElementById('contact-form');
-    const statusDiv = document.getElementById('form-status');
-    if (!form) return;
-
-    const contactFormEnv = import.meta.env || {};
-    const CONTACT_FORM_API_URL = contactFormEnv.VITE_FLASK_CONTACT_FORM_API_URL;
-    const CONTACT_FORM_API_KEY = contactFormEnv.VITE_API_KEY;
-
-    const updateStatus = (message, isSuccess = true) => {
-        clearTimeout(statusDiv.timer);
-        statusDiv.classList.remove('error');
-        statusDiv.style.display = 'block';
-        statusDiv.innerHTML = isSuccess
-            ? `<i class="fas fa-check-circle"></i> ${message}`
-            : `<i class="fas fa-times-circle"></i> ${message}`;
-        if (!isSuccess) statusDiv.classList.add('error');
-        statusDiv.timer = setTimeout(() => { statusDiv.style.display = 'none'; }, 5000);
-    };
-
-    form.addEventListener('submit', async function (e) {
-        e.preventDefault();
-
-        if (!form.reportValidity()) return;
-
-        const name = form.querySelector('input[name="name"]').value.trim();
-        const email = form.querySelector('input[name="email"]').value.trim();
-        const message = form.querySelector('textarea[name="message"]').value.trim();
-
-        // Show success immediately
-        updateStatus('Thank you for contacting me. I will get back to you soon!', true);
-        form.reset();
-
-        if (!CONTACT_FORM_API_URL || !CONTACT_FORM_API_KEY) {
-            return;
-        }
-
-        try {
-            const res = await fetch(`${CONTACT_FORM_API_URL}/send-email`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-API-Key': CONTACT_FORM_API_KEY
-                },
-                body: JSON.stringify({
-                    name,
-                    email,
-                    message
-                })
-            });
-
-            const result = await res.json();
-
-            // Only show something if the request actually failed
-            if (!res.ok || !result.success) {
-                updateStatus(
-                    result.message || 'Message could not be delivered. Please try again.',
-                    false
-                );
-            }
-        } catch (err) {
-            console.error(err);
-            updateStatus(
-                'Network error. Your message may not have been delivered.',
-                false
-            );
-        }
-    });
-});
-
-// ============================================================
-// VIEW COUNTER WITH PERSISTENCE
-// ============================================================
-$(document).ready(function() {
-    const namespace = 'vamshi-portfolio';
-    const counterKey = 'views';
-    const localStorageKey = 'portfolio_view_count';
-    const viewCountElement = document.getElementById('view-count');
-
-    if (!viewCountElement) return;
-
-    // Function to format numbers with commas
-    function formatNumber(num) {
-        return num.toLocaleString();
-    }
-
-    // Function to get count from localStorage
-    function getLocalCount() {
-        return parseInt(localStorage.getItem(localStorageKey)) || 0;
-    }
-
-    // Function to save count to localStorage
-    function saveLocalCount(count) {
-        localStorage.setItem(localStorageKey, count.toString());
-    }
-
-    // Function to update display
-    function updateDisplay(count, source = 'unknown') {
-        viewCountElement.textContent = formatNumber(count);
-        console.log(`View counter updated: ${count} (source: ${source})`);
-    }
-
-    // Function to increment local counter
-    function incrementLocalCounter() {
-        const currentCount = getLocalCount();
-        const newCount = currentCount + 1;
-        saveLocalCount(newCount);
-        updateDisplay(newCount, 'localStorage');
-        return newCount;
-    }
-
-    // Function to try CountAPI
-    function tryCountAPI() {
-        return fetch(`https://api.countapi.xyz/hit/${namespace}/${counterKey}`, {
-            method: 'GET',
-            headers: {
-                'Accept': 'application/json',
-                'User-Agent': 'Portfolio-View-Counter/1.0'
-            }
-        })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}`);
-            }
-            return response.json();
-        })
-        .then(data => {
-            if (data && typeof data.value === 'number') {
-                // Sync with localStorage for backup
-                saveLocalCount(data.value);
-                updateDisplay(data.value, 'CountAPI');
-                return data.value;
-            } else {
-                throw new Error('Invalid API response');
-            }
-        });
-    }
-
-    // Main counter logic with fallbacks
-    function initializeCounter() {
-        viewCountElement.textContent = 'Loading...';
-
-        // First, try to get from CountAPI
-        tryCountAPI()
-            .then(apiCount => {
-                // Successfully got count from API
-                console.log('CountAPI working, using API count:', apiCount);
-            })
-            .catch(apiError => {
-                console.warn('CountAPI failed:', apiError.message);
-                // Fallback to localStorage
-                const localCount = getLocalCount();
-                if (localCount > 0) {
-                    // We have a local count, use it and try to sync later
-                    updateDisplay(localCount, 'localStorage (API failed)');
-                    // Try to sync with API in background (don't wait for it)
-                    tryCountAPI().catch(() => {
-                        // If API still fails, just increment locally
-                        incrementLocalCounter();
-                    });
-                } else {
-                    // No local count, start fresh locally
-                    incrementLocalCounter();
-                }
-            });
-    }
-
-    // Initialize counter when page loads
-    initializeCounter();
-
-    // Optional: Update counter on visibility change (when user returns to tab)
-    // This prevents counting multiple times for the same session
-    let hasIncremented = false;
-    document.addEventListener('visibilitychange', function() {
-        if (!document.hidden && !hasIncremented) {
-            hasIncremented = true;
-            // Only increment if it's been more than 30 minutes since last increment
-            const lastIncrement = localStorage.getItem('last_increment_time');
-            const now = Date.now();
-            if (!lastIncrement || (now - parseInt(lastIncrement)) > 30 * 60 * 1000) {
-                incrementLocalCounter();
-                localStorage.setItem('last_increment_time', now.toString());
-            }
-        }
-    });
-});
 
 // ============================================================
 // DARK MODE TOGGLE
@@ -1012,8 +821,7 @@ $(document).ready(function() {
         // Fallback to local Flask API
         if (!res) {
             try {
-                const apiEnv = import.meta.env || {};
-                const localApi = apiEnv.VITE_API_URL || 'http://localhost:5000';
+                const localApi = import.meta.env.VITE_API_URL || 'http://localhost:5000';
                 res = await fetch(localApi + '/api/portfolio', {
                     method: 'GET',
                     headers: { 'Accept': 'application/json' }
@@ -1280,48 +1088,34 @@ $(document).ready(function() {
             }
         }
 
-        // ─── Update Contact Section ───
         if (data.contact) {
-            const contactInfo = document.querySelector('.contact-info');
-            if (contactInfo) {
-                contactInfo.innerHTML = `
-                    <div class="info-item">
-                        <i class="fas fa-user"></i>
-                        <div class="info-content"><h4>Name</h4><p>${data.contact.name}</p></div>
-                    </div>
-                    <div class="info-item">
-                        <i class="fas fa-map-marker-alt"></i>
-                        <div class="info-content"><h4>Location</h4><p>${data.contact.location}</p></div>
-                    </div>
-                    <div class="info-item">
-                        <i class="fas fa-envelope"></i>
-                        <div class="info-content"><h4>Email</h4><p>${data.contact.email}</p></div>
-                    </div>
-                    <div class="info-item">
-                        <i class="fas fa-phone"></i>
-                        <div class="info-content"><h4>Phone</h4><p>${data.contact.phone}</p></div>
-                    </div>
-                `;
+            const { location, email, phone } = data.contact;
+            if (location) {
+                for (const label of document.querySelectorAll('#contact-location, [data-footer-location]')) {
+                    label.textContent = location;
+                }
+            }
+            if (email) {
+                const link = document.querySelector('#contact-email');
+                link.querySelector('span').textContent = email;
+                link.href = `mailto:${email}`;
+            }
+            if (phone) {
+                const link = document.querySelector('#contact-phone');
+                link.querySelector('span').textContent = phone;
+                link.href = `tel:${phone.replace(/[^+\d]/g, '')}`;
             }
         }
 
-        // ─── Update Social Links ───
-        if (data.socialLinks) {
-            const socialLinks = document.querySelector('.social-links');
-            if (socialLinks) {
-                socialLinks.innerHTML = `
-                    ${data.socialLinks.whatsapp ? `<a href="${data.socialLinks.whatsapp}" class="social-link" target="_blank"><i class="fab fa-whatsapp"></i></a>` : ''}
-                    ${data.socialLinks.linkedin ? `<a href="${data.socialLinks.linkedin}" class="social-link"><i class="fab fa-linkedin"></i></a>` : ''}
-                    ${data.socialLinks.github ? `<a href="${data.socialLinks.github}" target="_blank" class="social-link"><i class="fab fa-github"></i></a>` : ''}
-                    ${data.socialLinks.hackerrank ? `<a href="${data.socialLinks.hackerrank}" class="social-link"><i class="fab fa-hackerrank"></i></a>` : ''}
-                `;
+        for (const link of document.querySelectorAll('[data-social]')) {
+            const url = data.socialLinks?.[link.dataset.social];
+            if (typeof url === 'string' && url.startsWith('https://')) {
+                link.href = url;
+                if (link.dataset.social === 'whatsapp') {
+                    const floatingLink = document.querySelector('.whatsapp-link');
+                    if (floatingLink) floatingLink.href = url;
+                }
             }
-        }
-
-        // ─── Update WhatsApp Float ───
-        if (data.socialLinks && data.socialLinks.whatsapp) {
-            const waLink = document.querySelector('.whatsapp-link');
-            if (waLink) waLink.href = data.socialLinks.whatsapp;
         }
 
         console.log('Portfolio loaded from API successfully');

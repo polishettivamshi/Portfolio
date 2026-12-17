@@ -6,32 +6,26 @@ Personal portfolio website built with HTML, CSS, JavaScript, and Vite.
 
 - Responsive portfolio layout
 - Projects, skills, education, experience, and contact sections
-- Contact form connected to a Flask email API
-- Environment-based API configuration through Vite
+- Contact form with server-side Gmail SMTP delivery and a themed email template
 
 ## Requirements
 
 - Node.js
 - npm
+- Python 3.10 or newer for the contact API
 
 ## Environment Variables
 
-Create a `.env` file in the `Portfolio` folder:
+Use [.env.example](.env.example) as a reference for your local `.env`. Set
+`MAIL_PASSWORD` to a [Google App Password](https://support.google.com/accounts/answer/185833)
+for the Gmail account in `MAIL_USERNAME`. Google requires 2-Step Verification
+to create an App Password. Keep the credential in your local `.env` or in the
+contact API host's secret settings. Remove the old
+`VITE_FLASK_CONTACT_FORM_API_URL` and `VITE_API_KEY` settings.
 
-```env
-VITE_FLASK_CONTACT_FORM_API_URL=https://flask-contact-form-api.onrender.com
-VITE_API_KEY=your_contact_form_api_key
-```
-
-`VITE_FLASK_CONTACT_FORM_API_URL` should point to the Flask API base URL.
-
-The contact form sends requests to:
-
-```text
-${VITE_FLASK_CONTACT_FORM_API_URL}/send-email
-```
-
-Note: Vite variables are included in the browser bundle. Do not treat `VITE_API_KEY` as a private server-side secret.
+The browser sends `name`, `email`, and `message` as JSON to `POST /send-email`.
+The API delivers the message to `EMAIL_TO` and sets the visitor's email as
+`Reply-To`, so you can reply directly from Gmail.
 
 ## Install
 
@@ -57,10 +51,13 @@ Windows PowerShell alternative:
 npm.cmd run dev
 ```
 
-Open the local URL printed by Vite, usually:
+Open the local URL printed by Vite, usually `http://localhost:3000/`.
 
-```text
-http://localhost:5173/
+In a second terminal, start the contact API:
+
+```powershell
+python -m pip install -r requirements.txt
+python -m flask --app contact_api run --port 5000
 ```
 
 ## Production Build
@@ -85,22 +82,17 @@ dist/
 
 This project can deploy through GitHub Actions.
 
-Create these repository secrets or repository variables in GitHub:
+GitHub Pages serves the static frontend. Deploy `contact_api.py` separately
+on a Python host with outbound STARTTLS access to `smtp.gmail.com:587`.
+Use `pip install -r requirements.txt` to install dependencies and start the
+single-process API with `waitress-serve --host=0.0.0.0 --port=$PORT contact_api:app`
+on a Linux host that supplies `PORT`. Configure the server settings from
+`.env.example` on that host, and set `CONTACT_ORIGINS` to the HTTPS origin of
+your portfolio. The API limits the process to 20 delivery attempts per hour.
 
-```text
-VITE_FLASK_CONTACT_FORM_API_URL=https://flask-contact-form-api.onrender.com
-VITE_API_KEY=your_contact_form_api_key
-```
-
-The deployment workflow passes those values into the Vite build. Because the variables start with `VITE_`, Vite includes them in the generated browser JavaScript.
-
-Recommended location:
-
-```text
-Settings > Secrets and variables > Actions > Repository secrets
-```
-
-If you create them under repository variables instead, the workflow supports that too.
+In GitHub repository settings under **Secrets and variables → Actions → Variables**,
+set `VITE_CONTACT_API_URL` to the hosted API's HTTPS base URL. Redeploy the site
+to pick up the setting.
 
 In GitHub, set Pages source to:
 
